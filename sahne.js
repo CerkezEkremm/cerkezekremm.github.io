@@ -7,11 +7,19 @@ window.sahneKur = (cv, az) => {
   const TAM = `#version 300 es
 in vec2 q;void main(){gl_Position=vec4(q,0,1);}`;
 
+  const HARF = `float harf(vec2 f){
+  vec2 u=((f-res*.5)/buyut+res*.5)/res;
+  float a=texture(isim,vec2(u.x,1.-u.y)).r;
+  float l=length(f-ctr)/length(res);
+  return a*smoothstep(ac*1.25,ac*1.25-.22,l)*yazi;
+}
+`;
+
   const KURE = `#version 300 es
 precision highp float;
 out vec4 o;
 uniform vec2 res, ctr, fare;
-uniform float R, t, rot, amp, ses, yan, ust, kati, ic, yazi, buyut, ac, kaide, kay, tunel, S;
+uniform float R, t, rot, amp, ses, yan, ust, kati, ic, yazi, buyut, ac, kaide, kay, tunel, S, ayri;
 uniform vec2 mrk;
 uniform vec3 c1, c2, c3;
 uniform sampler2D isim, kod;
@@ -37,13 +45,7 @@ vec3 oda(vec3 r){
   float b=smoothstep(.06,.0,abs(r.x+.55))*smoothstep(-.7,.4,r.y);
   return vec3(1.,.96,1.)*a*2.4+mix(c3,vec3(1),.5)*b*1.8+c2*smoothstep(-.3,-1.,r.y)*.9+c1*.12;
 }
-float harf(vec2 f){
-  vec2 u=((f-res*.5)/buyut+res*.5)/res;
-  float a=texture(isim,vec2(u.x,1.-u.y)).r;
-  float l=length(f-ctr)/length(res);
-  return a*smoothstep(ac*1.25,ac*1.25-.22,l)*yazi;
-}
-void main(){
+${HARF}void main(){
   vec2 f=gl_FragCoord.xy, d=(f-ctr)/R;
   float L=length(d);
   vec3 col=vec3(.022,.011,.095);
@@ -53,7 +55,7 @@ void main(){
     float halka=exp(-abs(s-1.25)*26.)+.55*exp(-abs(s-.86)*34.)+.3*exp(-abs(s-1.62)*40.);
     col+=(mix(c1,c3,.6)*halka*.9+c2*.32*smoothstep(1.25,.0,s))*kaide;
   }
-  float T=harf(f);
+  float T=harf(f)*(1.-ayri), acik=1.;   // acik: arkadaki ismin ne kadarı görünür
   col=mix(col,vec3(.965,.95,1.)*mix(.88,1.,exp(-L*.35)),T);
 
   if(L<1.5 && kati*yan>.001){
@@ -84,9 +86,9 @@ void main(){
       c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(.72));
       float er=ns(P*7.+t*.2)*.7+ns(P*17.)*.3, al=smoothstep(er-.03,er+.03,kati*1.12-.04);
       c+=c3*smoothstep(.12,.0,abs(er-kati*1.12+.04))*step(.01,1.-kati)*1.2;
-      col=mix(col,c,al*yan);
+      col=mix(col,c,al*yan); acik=1.-al*yan;
     } else {
-      float h=exp(-max(yakin,0.)*34.); col=mix(col,mix(c2,c3,.55),h*.8*kati*yan);
+      float h=exp(-max(yakin,0.)*34.); h*=.8*kati*yan; col=mix(col,mix(c2,c3,.55),h); acik=1.-h;
     }
   }
   if(ic>0.){
@@ -97,16 +99,28 @@ void main(){
     float y=texture(kod,vec2(a/6.28318*3.,.22/r+kay*.7+t*.01)).r;
     s+=mix(c1,c3,.7)*y*.34*tunel*smoothstep(.22,.75,r);
     s*=mix(.42,1.,tunel); s+=mix(c1,c2,.35)*.26*(1.-tunel)*exp(-pow(length(f-mrk)/(S*1.25),2.));
-    col=mix(col,s,ic);
+    col=mix(col,s,ic); acik*=1.-ic;
   }
   col+=(h1(vec3(f,fract(t)))-.5)/160.;
-  o=vec4(col,1.);
+  o=vec4(col,acik);
+}`;
+
+  // Küre ayrı çözünürlükteyken: büyütür, ismi ekranın kendi çözünürlüğünde üstüne basar.
+  const BIRLES = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 res, ctr; uniform float R, yazi, buyut, ac;
+uniform sampler2D isim, arka;
+${HARF}
+void main(){
+  vec2 f=gl_FragCoord.xy; vec4 a=texture(arka,f/res);
+  o=vec4(mix(a.rgb,vec3(.965,.95,1.)*mix(.88,1.,exp(-length(f-ctr)/R*.35)),harf(f)*a.a),1.);
 }`;
 
   const TOZ_V = `#version 300 es
 in vec4 s, p1, p2, p3, p4; in vec3 y;
-uniform vec2 res, ctr, mrk, bak, imlec; uniform float R,S,t,rot,amp,ses,top,kay,oran,sakin,sekil,az,derin;
-out float al; out float ton; out float isk;
+uniform vec2 res, ctr, mrk, bak, imlec; uniform float R,S,t,rot,amp,ses,top,kay,oran,sakin,sekil,az,derin,net,ucus;
+out float sert; out float al; out float ton; out float isk;
 mat2 don(float a){ return mat2(cos(a),-sin(a),sin(a),cos(a)); }
 struct Nk { vec2 v; float a, tn, b, z; };
 Nk ucan(){
@@ -121,11 +135,11 @@ Nk sek(int i){
   else if(i==3){ p.xy*=don(t*1.05*(1.-sakin*.8)); p.yz*=don(.38+bak.y*.2); p.xz*=don(-.62-bak.x*.35); p*=.86; }
   else { float bant=p.y>.26||p.y<-.26?1.:-1.; p.xz*=don(bant*t*.24+(p.y<-.26?1.:0.)); on=mix(.09,1.,smoothstep(-.15,.45,p.z)); p.xy*=don(.1); p.yz*=don(.2+bak.y*.2); p*=.92; }
   float pr=3.6/(3.6-p.z);
-  float der=i==1?1.:mix(.45,1.15,smoothstep(-1.,1.,p.z));
+  float der=i==1?1.-.25*net:mix(.45,1.15,smoothstep(-1.,1.,p.z));
   return Nk(mrk+p.xy*S*pr, b*on*der, tn, (1.1+1.*s.x+(i==2?1.3:.7)*b)*pr*az, i==1||i==4||(i==3&&tn>.95)?-9.:p.z);
 }
 void main(){
-  isk=0.;
+  isk=0.; sert=0.;
   float k0=floor(sekil), e=smoothstep(s.w*.45,s.w*.45+.55,sekil-k0);
   Nk A=sek(int(k0)), B=A; if(e>0.) B=sek(int(min(k0+1.,4.)));
   // geçişte girdap ve dağılma
@@ -133,7 +147,7 @@ void main(){
   vec2 v=mix(A.v,B.v,e)-mrk; v=don(-don1)*v*(1.+ara*.45*s.y); v+=vec2(sin(s.x*40.+t),cos(s.y*40.+t))*ara*S*.12;
   float al0=mix(A.a,B.a,e), tn=mix(A.tn,B.tn,e), by=mix(A.b,B.b,e);
   // bir kısmı hep toz olarak uçar
-  if(s.w>.88 && s.y>.35){ Nk U=ucan(); v=U.v-mrk; al0=U.a; tn=U.tn; by=U.b; }
+  if(s.w>ucus && s.y>.35){ Nk U=ucan(); v=U.v-mrk; al0=U.a; tn=U.tn; by=U.b; }
   vec2 X=mrk+v, d=X-imlec; float l=length(d)+.001, it=smoothstep(S*.34,0.,l)*(1.-top);
   float sa=s.x*6.28+t*.6; X+=vec2(cos(sa),sin(sa))*it*it*S*(.05+.3*s.y*s.w);
   // M.I.R.A. küresi
@@ -143,19 +157,19 @@ void main(){
   vec2 V=mix(X-ctr,p.xy*R*3./(3.4-p.z),g);
   V=don(-sin(3.14159*g)*(2.4+1.4*s.x)*(1.-sakin))*V;
   float yk=abs(sekil-floor(sekil+.5)), kap=(1.-smoothstep(.0,.2,yk))*(1.-smoothstep(0.,.1,top)), zz=e<.5?A.z:B.z;
-  bool tz=s.w>.88&&s.y>.35;
+  bool tz=s.w>ucus&&s.y>.35;
   float der=zz<-5.||tz||kap<=0.?-.9:-zz*.35;
   gl_Position=vec4((ctr+V)/res*2.-1.,der,1);
   if(derin>.5){
     if(der<-.8){ gl_Position=vec4(2.,2.,2.,1.); gl_PointSize=1.; return; }
     gl_Position.z=der+.03; gl_PointSize=S*.028*kap+1.; al=kap; ton=tn; isk=clamp(al0,.02,1.); return;
   }
-  gl_PointSize=mix(by,1.4+1.1*s.x+.6*p.z,g)*oran;
-  al=mix(al0,.35+.4*max(p.z,0.),g); ton=mix(tn,step(.62,s.x),g);
+  gl_PointSize=mix(by,(1.4+1.1*s.x+.6*p.z)*(1.-.25*net),g)*oran; sert=net*smoothstep(5.,2.5,by);   // iri tozlar yumuşak kalır
+  al=mix(al0,(.35+.4*max(p.z,0.))*(1.-.5*net),g); ton=mix(tn,step(.62,s.x),g);
 }`;
   const TOZ_F = `#version 300 es
-precision mediump float; in float al,ton,isk; out vec4 o; uniform float gor; uniform highp float derin; uniform vec3 c1,c2,c3;
-void main(){ float r=length(gl_PointCoord-.5)*2.; if(derin>.5){ if(r>1.) discard; vec3 k=mix(mix(c1,c3,.25),c2,ton); o=vec4(k*(.05+.5*min(isk,.62)*min(isk,.62))*al,al); return; } float a=smoothstep(1.,.1,r)*al*gor;
+precision mediump float; in float al,ton,isk,sert; out vec4 o; uniform float gor; uniform highp float derin; uniform vec3 c1,c2,c3;
+void main(){ float r=length(gl_PointCoord-.5)*2.; if(derin>.5){ if(r>1.) discard; vec3 k=mix(mix(c1,c3,.25),c2,ton); o=vec4(k*(.05+.5*min(isk,.62)*min(isk,.62))*al,al); return; } float a=smoothstep(1.,mix(.1,.5,sert),r)*al*gor;
  o=vec4(mix(mix(c1,c3,.6),c2,ton)*1.15*a,a); }`;
 
   function program(vs, fs, attrs) {
@@ -195,15 +209,15 @@ void main(){ float r=length(gl_PointCoord-.5)*2.; if(derin>.5){ if(r>1.) discard
     };
   }
 
-  const kure = program(TAM, KURE, ["q"]), toz = program(TOZ_V, TOZ_F, ["s", "y", "p1", "p2", "p3", "p4"]);
-  if (!kure || !toz) return null;
+  const kure = program(TAM, KURE, ["q"]), birles = program(TAM, BIRLES, ["q"]), toz = program(TOZ_V, TOZ_F, ["s", "y", "p1", "p2", "p3", "p4"]);
+  if (!kure || !birles || !toz) return null;
 
   const vKure = g.createVertexArray(); g.bindVertexArray(vKure);
   g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
   g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
   g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
 
-  const N = az ? 26000 : 60000, veri = new Float32Array(N * 7);
+  const N = az ? 45000 : 60000, veri = new Float32Array(N * 7);
   for (let i = 0; i < N; i++) {
     const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.399963;
     veri.set([Math.random(), Math.random(), Math.random(), Math.random(), r * Math.cos(a), y, r * Math.sin(a)], i * 7);
@@ -231,7 +245,11 @@ void main(){ float r=length(gl_PointCoord-.5)*2.; if(derin>.5){ if(r>1.) discard
 
   const ic = document.createElement("canvas"), ix = ic.getContext("2d"), isimYukle = doku(0, ic, false);
 
-  let kalite = Math.min(devicePixelRatio || 1, 1.5);
+  // Küre pahalı, noktalar ucuz: çözünürlükleri ayrı. Eşitlerse küre doğrudan ekrana çizilir.
+  const taban = Math.min(devicePixelRatio || 1, 1.5);
+  const kalite = { kure: taban, nokta: 9 };
+  const arka = g.createTexture(), tampon = g.createFramebuffer();
+  let kw = 0, kh = 0;
   function isimCiz() {
     const w = ic.width = cv.width, h = ic.height = cv.height, dik = h > w * 1.25;   // site.js: iki
     ix.fillStyle = "#000"; ix.fillRect(0, 0, w, h);
@@ -245,25 +263,56 @@ void main(){ float r=length(gl_PointCoord-.5)*2.; if(derin>.5){ if(r>1.) discard
     isimYukle();
   }
   function boyut() {
-    const w = Math.round(cv.clientWidth * kalite), h = Math.round(cv.clientHeight * kalite);
-    if (w && h) { cv.width = w; cv.height = h; isimCiz(); }
+    const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+    // Büyük ekranda piksel sayısı 4,5 milyonla sınırlı, ama eski 1,5 katın altına inmez.
+    const n = Math.min(kalite.nokta, Math.max(taban, Math.min(devicePixelRatio || 1, 2.5, Math.sqrt(4.5e6 / (W * H)))));
+    const w = Math.round(W * n), h = Math.round(H * n);
+    if (w !== cv.width || h !== cv.height) { cv.width = w; cv.height = h; }
+    kalite.nokta = n;
+    const o = Math.min(1, kalite.kure / n); kw = Math.round(w * o); kh = Math.round(h * o);
+    if (o < 1) {
+      g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, arka);
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, kw, kh, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+      for (const [a, b] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, a, b);
+      g.bindFramebuffer(g.FRAMEBUFFER, tampon);
+      g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, arka, 0);
+      g.bindFramebuffer(g.FRAMEBUFFER, null);
+    }
+    isimCiz();
   }
   // Çözünürlüğü yalnızca gerçekten hız kazandırıyorsa düşürür (30 kareye kilitli ekranlarda dokunmaz).
-  let top = 0, say = 0, onceki = 0, kilit = false;
-  function olc(dt) {
-    if (kilit || dt > .2) return;
-    top += dt; if (++say < 45) return;
-    const ort = top / say; top = say = 0;
-    if (onceki && ort > onceki * .88) { kalite /= .75; kilit = true; boyut(); return; }
-    if (ort > .024 && kalite > .55) { onceki = ort; kalite *= .75; boyut(); } else onceki = 0;
+  // Noktaların göründüğü sahnede noktaları, diğerlerinde küreyi ayarlar.
+  const enAz = { kure: .55, nokta: Math.min(taban, 1.5) }, kilit = {};
+  let top = 0, say = -60, onceki = 0, ne = "kure";
+  function olc(dt, noktali) {
+    const yeni = noktali ? "nokta" : "kure";
+    if (yeni !== ne) { ne = yeni; top = onceki = 0; say = -20; }
+    if (kilit[ne] || dt > .2) return;
+    if (++say <= 0) return;                   // açılıştaki ve sahne değişimindeki takılmalar sayılmaz
+    top += dt; if (say < 45) return;
+    const ort = top / say; top = 0; say = -5;
+    if (onceki && ort > onceki * .88) { kalite[ne] = eskiKalite; kilit[ne] = true; boyut(); return; }
+    if (ort > .024 && kalite[ne] > enAz[ne]) { onceki = ort; eskiKalite = kalite[ne]; kalite[ne] = Math.max(enAz[ne], kalite[ne] * .75); boyut(); } else onceki = 0;
   }
+  let eskiKalite = 0;
 
   // d: css piksel cinsinden ctr/R ve sahne değerleri
   function ciz(d) {
-    const k = cv.width / cv.clientWidth;
-    const v = { ...d, res: [cv.width, cv.height], ctr: [d.ctr[0] * k, cv.height - d.ctr[1] * k], R: d.R * k, S: d.S * k, mrk: [d.mrk[0] * k, cv.height - d.mrk[1] * k], imlec: [d.imlec[0] * k, cv.height - d.imlec[1] * k], az: az ? 1.15 : 1, oran: k, isim: 0, kod: 1 };
-    g.viewport(0, 0, cv.width, cv.height);
-    g.disable(g.BLEND); g.useProgram(kure.p); ver(kure, v); g.bindVertexArray(vKure); g.drawArrays(g.TRIANGLES, 0, 3);
+    const olcekle = (w, h) => {
+      const k = w / cv.clientWidth;
+      return { ...d, res: [w, h], ctr: [d.ctr[0] * k, h - d.ctr[1] * k], R: d.R * k, S: d.S * k, mrk: [d.mrk[0] * k, h - d.mrk[1] * k], imlec: [d.imlec[0] * k, h - d.imlec[1] * k], oran: k, isim: 0, kod: 1, arka: 2 };
+    };
+    // Çözünürlük arttıkça noktalar küçülür ve kenarı sertleşir; düşükte eski hâli.
+    const v = olcekle(cv.width, cv.height), ayri = kw < cv.width ? 1 : 0;
+    v.net = Math.min(1, Math.max(0, v.oran - 1.5)); v.az = (az ? 1.15 : 1) * (1 - .48 * v.net); v.ucus = az ? .93 : .88;
+    g.disable(g.BLEND); g.bindVertexArray(vKure);
+    if (ayri) g.bindFramebuffer(g.FRAMEBUFFER, tampon);
+    g.viewport(0, 0, kw, kh);
+    g.useProgram(kure.p); ver(kure, { ...(ayri ? olcekle(kw, kh) : v), ayri }); g.drawArrays(g.TRIANGLES, 0, 3);
+    if (ayri) {
+      g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, cv.width, cv.height);
+      g.useProgram(birles.p); ver(birles, v); g.drawArrays(g.TRIANGLES, 0, 3);
+    }
     if (d.gor > .003) {
       g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE);
       g.useProgram(toz.p); g.bindVertexArray(vToz);

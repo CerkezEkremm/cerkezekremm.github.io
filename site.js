@@ -50,17 +50,106 @@
   hint.addEventListener("click", renkDegis);
 
   // Menü, bölümün boş başlangıcına değil içeriğin göründüğü ana götürür.
-  const durak = { hakkimda: .11, mira: .62 };
-  const git = (b, o) => scrollTo({ top: b.offsetTop + (b.offsetHeight - innerHeight) * o });
-  dugme.forEach((d, i) => d.addEventListener("click", () => git(bol.is, (i + .48) / 4.2)));
-  document.querySelectorAll('a[href="#hakkimda"],a[href="#mira"]').forEach(l => l.addEventListener("click", e => {
+  const yeri = (b, o) => b.offsetTop + (b.offsetHeight - innerHeight) * o;
+  const duraklar = () => [0, ...adim.map((_, i) => yeri(bol.is, (i + .48) / 4.2)), yeri(bol.mira, .62), kok.scrollHeight - innerHeight];
+  const SIRA = { acilis: 0, hakkimda: 1, mira: adim.length + 1 }, SON = adim.length + 2;
+
+  // Sahneden sahneye kaydırma: konumu her karede kendimiz ilerletiriz, dönüşümler görünür.
+  let gecis = null, bitis = 0, durdu = -1;      // durdu: üstünde beklenen durak
+  const atla = y => scrollTo({ top: y, behavior: "instant" });
+  function git(i) {
+    if (sakin) { atla(duraklar()[i]); return; }
+    const fark = Math.abs(duraklar()[i] - scrollY);
+    if (fark < 2) { gecis = null; durdu = i; return; }
+    gecis = { i, bas: scrollY, t0: 0, sure: Math.min(2200, 650 + 300 * fark / innerHeight) }; durdu = -1;
+  }
+  function gecisAdimi(ms) {
+    if (!gecis) return;
+    if (!gecis.t0) gecis.t0 = ms - 16;
+    const o = kis((ms - gecis.t0) / gecis.sure), son = duraklar()[gecis.i];
+    atla(kar(gecis.bas, son, .5 - .5 * Math.cos(Math.PI * o)));
+    if (o === 1) { durdu = gecis.i; gecis = null; bitis = performance.now(); }
+  }
+  // yon: 1 sonraki, -1 önceki. Gidecek yer yoksa false döner.
+  function komsu(yon) {
+    const d = duraklar(), pay = innerHeight * .08;
+    let i = gecis ? gecis.i + yon : yon > 0 ? d.findIndex(y => y > scrollY + pay) : d.findLastIndex(y => y < scrollY - pay);
+    return i >= 0 && i <= SON ? i : -1;
+  }
+  const ilerlet = yon => { const i = komsu(yon); if (i >= 0) git(i); return i >= 0; };
+
+  dugme.forEach((d, i) => d.addEventListener("click", () => git(i + 1)));
+  document.querySelectorAll('a[href="#acilis"],a[href="#hakkimda"],a[href="#mira"]').forEach(l => l.addEventListener("click", e => {
     e.preventDefault(); const id = l.hash.slice(1), b = document.getElementById(id);
     b.tabIndex = -1; b.focus({ preventScroll: true });
-    git(b, durak[id]);
+    git(SIRA[id]);
   }));
+
+  if (!sakin) {
+    const yakin = () => window.visualViewport && visualViewport.scale > 1.01;   // sayfa parmakla büyütülmüş
+
+    // Tekerlek ve dokunmatik yüzey: bir hareket, bir sahne. Atalet yeni hareket sayılmaz.
+    const tk = { son: -1e9, yon: 0, top: 0, ort: 0, art: 0, bitti: false };
+    addEventListener("wheel", e => {
+      if (e.ctrlKey || e.shiftKey || yakin() || Math.abs(e.deltaX) > Math.abs(e.deltaY) || !e.deltaY) return;
+      const d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1), b = Math.abs(d), yon = Math.sign(d);
+      if (komsu(yon) < 0) { if (gecis) e.preventDefault(); return; }
+      e.preventDefault();
+      const ara = e.timeStamp - tk.son; tk.son = e.timeStamp;
+      if (ara > 180 || yon !== tk.yon) { tk.yon = yon; tk.top = tk.art = 0; tk.ort = b; tk.bitti = false; }
+      else if (tk.bitti && !gecis) {
+        // Hız yeniden artıyorsa yeni itiş; uzun süre azalmadan sürüyorsa elle çevirmeye devam ediliyordur.
+        tk.art = b > 8 && b > tk.ort * 1.6 ? tk.art + 1 : 0;
+        if (tk.art > 1 || (b >= 4 && b >= tk.ort * .95 && e.timeStamp - bitis > 450)) { tk.top = tk.art = 0; tk.bitti = false; }
+      }
+      tk.ort += (b - tk.ort) * .15;
+      if (tk.bitti) return;
+      tk.top += b;
+      if (gecis && yon === Math.sign(duraklar()[gecis.i] - scrollY)) { tk.bitti = true; return; }
+      if (tk.top >= (gecis ? 40 : 10)) { tk.bitti = true; ilerlet(yon); }
+    }, { passive: false });
+
+    // Parmak
+    let pr = null;
+    addEventListener("touchstart", e => { pr = e.touches.length === 1 && !yakin() ? { x: e.touches[0].clientX, y: e.touches[0].clientY, bitti: false } : null; }, { passive: true });
+    addEventListener("touchmove", e => {
+      if (!pr) return;
+      if (e.touches.length > 1) { pr = null; return; }
+      const dx = e.touches[0].clientX - pr.x, dy = pr.y - e.touches[0].clientY;
+      if (!pr.bitti && Math.abs(dx) > Math.abs(dy) * 1.2) { if (Math.abs(dx) > 10) pr = null; return; }
+      // En üstte aşağı çekmek tarayıcının yenilemesine kalsın.
+      if (!pr.bitti && komsu(Math.sign(dy) || 1) < 0) { if (!gecis) return; }
+      if (e.cancelable) e.preventDefault();
+      if (!pr.bitti && Math.abs(dy) > 22) { pr.bitti = true; ilerlet(Math.sign(dy)); }
+    }, { passive: false });
+    addEventListener("touchend", () => { pr = null; }); addEventListener("touchcancel", () => { pr = null; });
+
+    addEventListener("keydown", e => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || yakin()) return;
+      const bosluk = e.key === " ";
+      if (bosluk && e.target.closest("a,button")) return;
+      const yon = e.key === "ArrowDown" || e.key === "PageDown" || (bosluk && !e.shiftKey) ? 1 : e.key === "ArrowUp" || e.key === "PageUp" || bosluk ? -1 : 0;
+      const uc = e.key === "Home" ? 0 : e.key === "End" ? SON : -1;
+      if (!yon && uc < 0) return;
+      e.preventDefault();
+      if (e.repeat && gecis) return;
+      if (yon) ilerlet(yon); else git(uc);
+    });
+
+    // Kaydırma çubuğu tutulunca geçişi bırak.
+    addEventListener("mousedown", e => { if (e.clientX >= kok.clientWidth) { gecis = null; durdu = -1; } });
+    // Ekran dönünce ya da boyut değişince aynı sahnede kal.
+    addEventListener("scroll", () => { if (durdu >= 0 && Math.abs(scrollY - duraklar()[durdu]) > innerHeight * .08 && innerWidth === enSon[0] && innerHeight === enSon[1]) durdu = -1; }, { passive: true });
+    const enSon = [innerWidth, innerHeight];
+    addEventListener("resize", () => {
+      enSon[0] = innerWidth; enSon[1] = innerHeight;
+      if (durdu >= 0 && !gecis && !yakin()) atla(duraklar()[durdu]);
+    });
+  }
 
   function kare(ms) {
     requestAnimationFrame(kare);
+    gecisAdimi(ms);
     const ham = (ms - son) / 1000, dt = Math.min(.05, ham); son = ms;
     if (!bas) bas = ms;
     const W = innerWidth, H = innerHeight, dik = DIK.matches, iki = H > W * 1.25;
@@ -84,7 +173,7 @@
     kok.style.setProperty("--vurgu", VURGU[evre] || RENK_VURGU[secili]);
     goster(demo, gec(.3, .5, c));
     if (!sahne) return;
-    sahne.olc(ham);
+    sahne.olc(ham, a > .9 && c < .3);
 
     const hiz = sakin ? .12 : 1;
     t += dt * (.5 + ses * .5) * hiz; rot += dt * .25 * hiz;
