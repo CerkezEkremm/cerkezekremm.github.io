@@ -25,7 +25,7 @@
   const kar = (a, b, x) => a + (b - a) * x;
 
   const bol = { acilis: $("#acilis"), is: $("#hakkimda"), mira: $("#mira") };
-  const adim = [...document.querySelectorAll(".bolum")], yol = $(".yol"), dugme = [...document.querySelectorAll(".yol button")], who = $(".who"), hint = $("#renk"), demo = $(".demo");
+  const adim = [...document.querySelectorAll(".bolum")], yol = $(".yol"), dugme = [...document.querySelectorAll(".yol button")], who = $(".who"), hint = $("#renk"), demo = $(".demo"), veda = $("footer");
   const ilerle = e => { const r = e.getBoundingClientRect(); return kis(-r.top / (r.height - innerHeight)); };
   const goster = (e, a) => { e.style.opacity = a; e.style.visibility = a < .01 ? "hidden" : "visible"; };
 
@@ -41,12 +41,18 @@
   addEventListener("resize", yaziOlc); document.fonts.ready.then(yaziOlc); yaziOlc();
 
   let son = 0, t = 3, rot = 0, bas = 0, ses = 0, sesHedef = 0;
+  let acil = 0, devir = 0, tur = 0;
   const bak = [0, 0];
   const yer = { x: 0, y: 0, R: 1, ux: 0, uy: 0 };
   let sahnede = { x: 0, y: 0, R: 1, acik: false };
   const icinde = e => sahnede.acik && Math.hypot(e.clientX - sahnede.x, e.clientY - sahnede.y) < sahnede.R * 1.05;
 
-  addEventListener("click", e => { if (!e.target.closest("a,button") && icinde(e)) renkDegis(); });
+  const dalga = [0, 0, 9, 0];
+  addEventListener("click", e => {
+    if (e.target.closest("a,button")) return;
+    if (icinde(e)) renkDegis();
+    if (!sakin) { dalga[0] = e.clientX; dalga[1] = e.clientY; dalga[2] = 0; }
+  });
   hint.addEventListener("click", renkDegis);
 
   // Menü, bölümün boş başlangıcına değil içeriğin göründüğü ana götürür.
@@ -61,7 +67,7 @@
     if (sakin) { atla(duraklar()[i]); return; }
     const fark = Math.abs(duraklar()[i] - scrollY);
     if (fark < 2) { gecis = null; durdu = i; return; }
-    gecis = { i, bas: scrollY, t0: 0, sure: Math.min(2200, 650 + 300 * fark / innerHeight) }; durdu = -1;
+    gecis = { i, bas: scrollY, t0: 0, sure: i === SON ? 2600 : Math.min(2200, 650 + 300 * fark / innerHeight) }; durdu = -1;
   }
   function gecisAdimi(ms) {
     if (!gecis) return;
@@ -156,7 +162,6 @@
     const a = ilerle(bol.acilis), b = ilerle(bol.is);
     // M.I.R.A.'ya dönüşüm son sahnenin yazısı silinirken başlar, arada duraklama kalmaz.
     const c0 = yeri(bol.is, 3.55 / 4.2), c = kis((scrollY - c0) / (yeri(bol.mira, 1) - c0));
-    const mTop = bol.mira.getBoundingClientRect();
 
     const s = sakin ? 9 : (ms - bas) / 1000;
     goster(who, gec(1.9, 2.6, s) * (1 - gec(.05, .25, a)));
@@ -173,7 +178,10 @@
     for (let i = 1; i < n; i++) sekil += kis((q - i + .22) / .44);
     const evre = c > 0 ? 0 : Math.round(kis(sekil, 0, 4)), rk = SAHNE_RENK[evre] || RENK[secili];
     kok.style.setProperty("--vurgu", VURGU[evre] || RENK_VURGU[secili]);
-    goster(demo, gec(.35, .65, c));
+    // Final: M.I.R.A. durağından sayfa sonuna
+    const s0 = yeri(bol.mira, .66), fin = kis((scrollY - s0) / (kok.scrollHeight - H - s0));
+    goster(demo, gec(.35, .65, c) * (1 - gec(0, .22, fin)));
+    veda.style.opacity = gec(.72, .97, fin);
     if (!sahne) return;
     sahne.olc(ham, a > .9 && c < .3);
 
@@ -188,30 +196,39 @@
     let hx, hy, hR;
     if (!mirada) { hx = W / 2; hy = H * (iki ? .27 : .5); hR = kucuk * Math.pow(Math.hypot(W, H) * 1.5 / kucuk, giris); }
     else { hx = W * (dik ? .5 : .73); hy = H * (dik ? .24 : .47); hR = Math.min(H * (dik ? .13 : .25), W * .19); }
-    const alt = Math.max(0, H - mTop.bottom);
+    const cok = gec(0, .4, fin), mer = [W / 2, H * (dik ? .4 : .39)];   // çöküş ve kara deliğin yeri
+    hx = kar(hx, mer[0], cok); hy = kar(hy, mer[1], cok); hR *= 1 - .8 * gec(.08, .42, fin);
     const cek = mirada ? .05 : .1 * (1 - giris);
     yer.ux += (((f.var ? f.x - hx : 0) * cek) - yer.ux) * Math.min(1, dt * 4);
     yer.uy += (((f.var ? f.y - hy : 0) * cek) - yer.uy) * Math.min(1, dt * 4);
     if (sakin) yer.ux = yer.uy = 0;
-    const cx = hx + yer.ux, cy = hy + yer.uy - alt;
+    const cx = hx + yer.ux, cy = hy + yer.uy;
 
     const topla = gec(0, .45, c), dolu = mirada ? gec(.36, .6, c) : 1 - gec(.45, .8, a);
-    sahnede = { x: cx, y: cy, R: hR, acik: dolu > .9 };
-    const ustunde = f.var && dolu > .9 && Math.hypot(f.x - cx, f.y - cy) < hR * 1.1;
+    const U = Math.min(H * .062, W * (dik ? .074 : .05));
+    sahnede = fin > .8 ? { x: mer[0], y: mer[1], R: U * 3, acik: true } : { x: cx, y: cy, R: hR, acik: dolu > .9 && fin < .1 };
+    const ustunde = f.var && dolu > .9 && fin < .05 && Math.hypot(f.x - cx, f.y - cy) < hR * 1.1;
     f.ust += ((ustunde ? 1 : 0) - f.ust) * Math.min(1, dt * 6);
 
     const mx = W * (dik ? .5 : .74), bos = Math.max(120, yaziUst - 70), my = dik ? 70 + bos * .48 : H * .47, S = dik ? Math.min(W * .4, bos * .41) : Math.min(H * .37, W * .22);
     const bx = f.var && !sakin ? (f.x / W - .5) * 2 : 0, by = f.var && !sakin ? (f.y / H - .5) * 2 : 0;
     bak[0] += (bx - bak[0]) * Math.min(1, dt * 4); bak[1] += (by - bak[1]) * Math.min(1, dt * 4);
+    // Gül gelince açar, türbin gelince hızlanır.
+    acil += ((Math.abs(sekil - 2) < .45 ? 1.06 : 0) - acil) * Math.min(1, dt * (Math.abs(sekil - 2) < .45 ? 1.1 : 4));
+    if (sakin) acil = 1.06;
+    devir += ((Math.abs(sekil - 3) < .45 ? 1.5 : 0) - devir) * Math.min(1, dt * .9); tur += dt * devir * hiz;
+    dalga[2] += dt; dalga[3] = sekil > .5 && sekil < 1.5 && c <= 0 ? 0 : Math.exp(-dalga[2] * 2.2) * (dalga[2] < 3 ? 1 : 0);
     const ic = gec(.5, .92, a) * (1 - gec(0, .3, c));
     sahne.ciz({
       ctr: [cx, cy], R: hR, t, rot, amp: .07 + .06 * ses, ses,
       fare: [(f.x - cx) / hR, -(f.y - cy) / hR], ust: f.ust,
-      yan: mirada ? gec(.1, .5, c) : gec(.2, 1.3, s), kati: dolu, ic,
+      yan: mirada ? gec(.1, .5, c) * (1 - gec(.36, .5, fin)) : gec(.2, 1.3, s), kati: dolu, ic, dam: mirada ? 0 : gec(1.6, 3.4, s) * (1 - gec(.05, .4, a)),
       yazi: mirada ? 0 : 1 - gec(.35, .75, a), buyut: 1 + giris * 1.6, ac: gec(.9, 2.6, s),
-      kaide: gec(.4, .65, c), kay: a * .35 + b * 1.5 + c * .3,
-      top: topla, gor: Math.max(ic, mirada ? kar(1, dik ? .3 : .45, gec(.45, .7, c)) : 0), sakin: sakin ? 1 : 0,
+      kaide: gec(.4, .65, c) * (1 - gec(0, .2, fin)), kay: a * .35 + b * 1.5 + c * .3,
+      top: topla, gor: Math.max(ic, mirada ? kar(kar(1, dik ? .3 : .45, gec(.45, .7, c)), .9, gec(.1, .45, fin)) : 0), sakin: sakin ? 1 : 0,
       sekil: Math.min(sekil, 3.9999), S, mrk: [mx, my], bak, imlec: f.var ? [f.x, f.y] : [-9999, -9999], tunel: kar(1, .16, kis(sekil)),
+      acil, tur, son: fin, mer, U: U * kar(.12, 1, gec(.36, .95, fin)), kd: gec(.4, .62, fin), flas: sakin ? 0 : Math.exp(-Math.pow((fin - .42) / .055, 2)),
+      yat: (dik ? .4 : .17) + bak[0] * .05, egim: .17 + bak[1] * .07, dalga, isik: mirada ? kar(.14, .5, gec(.3, .8, fin)) : kar(.1, .75 - .45 * (1 - gec(0, .55, Math.abs(sekil - 1))), ic), kar: .55,
       c1: renk[0], c2: renk[1], c3: renk[2],
     });
   }

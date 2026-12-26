@@ -58,8 +58,9 @@ h2 { font: 900 clamp(2rem, 5.6vw, 5.5rem)/1.08 var(--baslik); letter-spacing: -.
 .asks button:hover { background: var(--isik); color: var(--gece); border-color: var(--isik); }
 .note { font-size: .9rem; color: var(--sis); }
 
-footer { min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: var(--yan); }
-footer a { font: 900 clamp(1.5rem, 5vw, 4.6rem)/1.1 var(--baslik); text-align: center; text-decoration-thickness: .06em; text-underline-offset: .18em; }
+footer { min-height: 100vh; min-height: 100svh; display: grid; align-content: end; justify-items: center; gap: 14px; padding: var(--yan) var(--yan) 11vh; text-align: center; }
+footer p { font-size: clamp(1.0625rem, 1.4vw, 1.375rem); }
+footer a { font: 900 clamp(1.5rem, 5vw, 4.6rem)/1.1 var(--baslik); text-align: center; text-wrap: balance; text-decoration-thickness: .06em; text-underline-offset: .18em; }
 footer a:hover { color: var(--pembe); }
 
 /* site.js içindeki DIK ile aynı olmalı */
