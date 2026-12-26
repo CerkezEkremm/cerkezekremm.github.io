@@ -1,0 +1,278 @@
+"use strict";
+// Sıvı küre, dev isim ve parçacıklar. WebGL2 yoksa null döner, sayfa düz yazıyla çalışır.
+window.sahneKur = (cv, az) => {
+  const g = cv.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance" });
+  if (!g) return null;
+
+  const TAM = `#version 300 es
+in vec2 q;void main(){gl_Position=vec4(q,0,1);}`;
+
+  const KURE = `#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 res, ctr, fare;
+uniform float R, t, rot, amp, ses, yan, ust, kati, ic, yazi, buyut, ac, kaide, kay, tunel, S;
+uniform vec2 mrk;
+uniform vec3 c1, c2, c3;
+uniform sampler2D isim, kod;
+
+float h1(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float ns(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
+  return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fbm(vec3 p){ return .5*ns(p)+.25*ns(p*2.03)+.125*ns(p*4.1); }
+mat2 don(float a){ return mat2(cos(a),-sin(a),sin(a),cos(a)); }
+
+float map(vec3 p){
+  vec3 n=normalize(p), d=n; d.xz*=don(rot);
+  float w=sin(3.1*d.x+t*1.7)*sin(2.7*d.y-t*1.3)*sin(2.9*d.z+t*1.1);
+  w+=.22*sin(4.3*d.x-t*2.1+2.*d.y)*sin(3.9*d.y+t*1.9);
+  w+=ses*.3*sin(6.*d.y+t*8.)*sin(5.*d.x-t*6.);
+  float cek=max(dot(n,normalize(vec3(fare,.9))),0.);
+  return length(p)-(1.+amp*w+.09*ust*cek*cek*cek*cek);
+}
+vec3 oda(vec3 r){
+  r.xy*=don(.5);
+  float a=smoothstep(.55,.75,r.y)*smoothstep(.75,.2,abs(r.x));
+  float b=smoothstep(.06,.0,abs(r.x+.55))*smoothstep(-.7,.4,r.y);
+  return vec3(1.,.96,1.)*a*2.4+mix(c3,vec3(1),.5)*b*1.8+c2*smoothstep(-.3,-1.,r.y)*.9+c1*.12;
+}
+float harf(vec2 f){
+  vec2 u=((f-res*.5)/buyut+res*.5)/res;
+  float a=texture(isim,vec2(u.x,1.-u.y)).r;
+  float l=length(f-ctr)/length(res);
+  return a*smoothstep(ac*1.25,ac*1.25-.22,l)*yazi;
+}
+void main(){
+  vec2 f=gl_FragCoord.xy, d=(f-ctr)/R;
+  float L=length(d);
+  vec3 col=vec3(.022,.011,.095);
+  col+=mix(c1,c2,exp(-L*1.1))*exp(-L*1.25)*.42*yan;
+  if(kaide>0.){
+    vec2 k=vec2(d.x,(d.y+1.42)*4.6); float s=length(k);
+    float halka=exp(-abs(s-1.25)*26.)+.55*exp(-abs(s-.86)*34.)+.3*exp(-abs(s-1.62)*40.);
+    col+=(mix(c1,c3,.6)*halka*.9+c2*.32*smoothstep(1.25,.0,s))*kaide;
+  }
+  float T=harf(f);
+  col=mix(col,vec3(.965,.95,1.)*mix(.88,1.,exp(-L*.35)),T);
+
+  if(L<1.5 && kati*yan>.001){
+    vec3 ro=vec3(d,3.), rd=vec3(0,0,-1); float s=1.5, vur=0., yakin=9.;
+    for(int i=0;i<48;i++){ float k=map(ro+rd*s); yakin=min(yakin,k); if(k<.003){vur=1.;break;} s+=k*.65; if(s>3.6)break; }
+    if(vur>.5){
+      vec3 P=ro+rd*s; vec2 e=vec2(.005,0); float k=map(P);
+      vec3 N=normalize(vec3(map(P+e.xyy),map(P+e.yxy),map(P+e.yyx))-k);
+      float fr=pow(1.-max(0.,N.z),2.4);
+      vec3 q=P*1.15; q.xz*=don(rot*.6);
+      float a=fbm(q+vec3(0,t*.22,0)), b=fbm(q*1.6+a*2.4-vec3(t*.18));
+      vec3 bz=mix(c1*.32,c1*.8,smoothstep(.22,.55,a+.18*N.x));
+      bz=mix(bz,c2,smoothstep(.34,.62,b+.22*N.y));
+      vec3 c=bz*(.4+.6*max(0.,dot(N,normalize(vec3(-.4,.8,.6)))));
+      // arkadaki isim sıvının içinden kırılarak görünür
+      vec2 kir=f-N.xy*R*(.18+.5*fr);
+      float g0=harf(kir), gr=harf(kir+N.xy*R*.025), gb=harf(kir-N.xy*R*.025);
+      c=mix(c,mix(vec3(gr,g0,gb),bz+.5,.3),max(g0,max(gr,gb))*.62*(1.-fr));
+      c+=bz*ses*.5+oda(reflect(rd,N))*(.08+.6*fr)+fr*mix(c1,c3,.5+.5*N.x)*.75;
+      // farenin altında kürenin içindeki kod
+      float m=ust*smoothstep(.56,.52,length(P.xy-fare)+.22*(ns(vec3(P.xy*2.4,t*.5))-.5));
+      if(m>0.){
+        vec2 ku=P.xy*(1.-.16*fr)-N.xy*.1;
+        float y=texture(kod,vec2(ku.x*.42+.5,-ku.y*.3+.35+t*.012)).r;
+        c=mix(c,vec3(.02,.01,.07)+mix(c3,vec3(1),.45)*y*1.5+fr*c2*.6,m);
+        c+=mix(c3,vec3(1),.3)*smoothstep(.0,.5,m)*smoothstep(1.,.5,m)*.9;
+      }
+      c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(.72));
+      float er=ns(P*7.+t*.2)*.7+ns(P*17.)*.3, al=smoothstep(er-.03,er+.03,kati*1.12-.04);
+      c+=c3*smoothstep(.12,.0,abs(er-kati*1.12+.04))*step(.01,1.-kati)*1.2;
+      col=mix(col,c,al*yan);
+    } else {
+      float h=exp(-max(yakin,0.)*34.); col=mix(col,mix(c2,c3,.55),h*.8*kati*yan);
+    }
+  }
+  if(ic>0.){
+    vec2 p=(f-res*.5)/res.y; float r=length(p)+.02, a=atan(p.y,p.x);
+    float n=fbm(vec3(p*1.7,kay*.8+t*.05)), m=fbm(vec3(p*2.6+n*2.,t*.07-kay));
+    vec3 s=mix(vec3(.02,.01,.08),c1*.34,smoothstep(.3,.65,n));
+    s=mix(s,c2*.42,smoothstep(.42,.7,m)*smoothstep(.1,.9,r));
+    float y=texture(kod,vec2(a/6.28318*3.,.22/r+kay*.7+t*.01)).r;
+    s+=mix(c1,c3,.7)*y*.34*tunel*smoothstep(.22,.75,r);
+    s*=mix(.42,1.,tunel); s+=mix(c1,c2,.35)*.26*(1.-tunel)*exp(-pow(length(f-mrk)/(S*1.25),2.));
+    col=mix(col,s,ic);
+  }
+  col+=(h1(vec3(f,fract(t)))-.5)/160.;
+  o=vec4(col,1.);
+}`;
+
+  const TOZ_V = `#version 300 es
+in vec4 s, p1, p2, p3, p4; in vec3 y;
+uniform vec2 res, ctr, mrk, bak, imlec; uniform float R,S,t,rot,amp,ses,top,kay,oran,sakin,sekil,az,derin;
+out float al; out float ton; out float isk;
+mat2 don(float a){ return mat2(cos(a),-sin(a),sin(a),cos(a)); }
+struct Nk { vec2 v; float a, tn, b, z; };
+Nk ucan(){
+  float z=fract(s.z-kay*.8-t*.012); z=mix(1.,.06,z);
+  return Nk(res*.5+(s.xy-.5)*res*.55/z, smoothstep(1.,.8,z)*smoothstep(.06,.16,z)*.75, step(.62,s.x), clamp(.9/z,1.,7.), -9.);
+}
+Nk sek(int i){
+  if(i==0) return ucan();
+  vec4 a=i==1?p1:i==2?p2:i==3?p3:p4; vec3 p=a.xyz; float tn=floor(a.w)/10., b=fract(a.w), on=1.;
+  if(i==1){ p=p*.84+vec3(0,.02,0); }
+  else if(i==2){ p.xz*=don(t*.32); p.yz*=don(.66+bak.y*.2); p.xy*=don(.2); p=p*.95+vec3(0,.24,0); }
+  else if(i==3){ p.xy*=don(t*1.05*(1.-sakin*.8)); p.yz*=don(.38+bak.y*.2); p.xz*=don(-.62-bak.x*.35); p*=.86; }
+  else { float bant=p.y>.26||p.y<-.26?1.:-1.; p.xz*=don(bant*t*.24+(p.y<-.26?1.:0.)); on=mix(.09,1.,smoothstep(-.15,.45,p.z)); p.xy*=don(.1); p.yz*=don(.2+bak.y*.2); p*=.92; }
+  float pr=3.6/(3.6-p.z);
+  float der=i==1?1.:mix(.45,1.15,smoothstep(-1.,1.,p.z));
+  return Nk(mrk+p.xy*S*pr, b*on*der, tn, (1.1+1.*s.x+(i==2?1.3:.7)*b)*pr*az, i==1||i==4||(i==3&&tn>.95)?-9.:p.z);
+}
+void main(){
+  isk=0.;
+  float k0=floor(sekil), e=smoothstep(s.w*.45,s.w*.45+.55,sekil-k0);
+  Nk A=sek(int(k0)), B=A; if(e>0.) B=sek(int(min(k0+1.,4.)));
+  // geçişte girdap ve dağılma
+  float ara=sin(3.14159*e)*(1.-sakin), don1=ara*(1.1+1.3*s.x);
+  vec2 v=mix(A.v,B.v,e)-mrk; v=don(-don1)*v*(1.+ara*.45*s.y); v+=vec2(sin(s.x*40.+t),cos(s.y*40.+t))*ara*S*.12;
+  float al0=mix(A.a,B.a,e), tn=mix(A.tn,B.tn,e), by=mix(A.b,B.b,e);
+  // bir kısmı hep toz olarak uçar
+  if(s.w>.88 && s.y>.35){ Nk U=ucan(); v=U.v-mrk; al0=U.a; tn=U.tn; by=U.b; }
+  vec2 X=mrk+v, d=X-imlec; float l=length(d)+.001, it=smoothstep(S*.34,0.,l)*(1.-top);
+  float sa=s.x*6.28+t*.6; X+=vec2(cos(sa),sin(sa))*it*it*S*(.05+.3*s.y*s.w);
+  // M.I.R.A. küresi
+  vec3 q=y; float w=sin(3.1*q.x+t*1.7)*sin(2.7*q.y-t*1.3)*sin(2.9*q.z+t*1.1)+ses*1.2*sin(6.*q.y+t*8.)*sin(5.*q.x-t*6.);
+  vec3 p=q*(1.05+.12*s.w*s.w+amp*w); p.xz*=don(-rot);
+  float g=smoothstep(s.w*.5,s.w*.5+.5,top);
+  vec2 V=mix(X-ctr,p.xy*R*3./(3.4-p.z),g);
+  V=don(-sin(3.14159*g)*(2.4+1.4*s.x)*(1.-sakin))*V;
+  float yk=abs(sekil-floor(sekil+.5)), kap=(1.-smoothstep(.0,.2,yk))*(1.-smoothstep(0.,.1,top)), zz=e<.5?A.z:B.z;
+  bool tz=s.w>.88&&s.y>.35;
+  float der=zz<-5.||tz||kap<=0.?-.9:-zz*.35;
+  gl_Position=vec4((ctr+V)/res*2.-1.,der,1);
+  if(derin>.5){
+    if(der<-.8){ gl_Position=vec4(2.,2.,2.,1.); gl_PointSize=1.; return; }
+    gl_Position.z=der+.03; gl_PointSize=S*.028*kap+1.; al=kap; ton=tn; isk=clamp(al0,.02,1.); return;
+  }
+  gl_PointSize=mix(by,1.4+1.1*s.x+.6*p.z,g)*oran;
+  al=mix(al0,.35+.4*max(p.z,0.),g); ton=mix(tn,step(.62,s.x),g);
+}`;
+  const TOZ_F = `#version 300 es
+precision mediump float; in float al,ton,isk; out vec4 o; uniform float gor; uniform highp float derin; uniform vec3 c1,c2,c3;
+void main(){ float r=length(gl_PointCoord-.5)*2.; if(derin>.5){ if(r>1.) discard; vec3 k=mix(mix(c1,c3,.25),c2,ton); o=vec4(k*(.05+.5*min(isk,.62)*min(isk,.62))*al,al); return; } float a=smoothstep(1.,.1,r)*al*gor;
+ o=vec4(mix(mix(c1,c3,.6),c2,ton)*1.15*a,a); }`;
+
+  function program(vs, fs, attrs) {
+    const p = g.createProgram();
+    for (const [tur, src] of [[g.VERTEX_SHADER, vs], [g.FRAGMENT_SHADER, fs]]) {
+      const s = g.createShader(tur); g.shaderSource(s, src); g.compileShader(s);
+      if (!g.getShaderParameter(s, g.COMPILE_STATUS)) console.error(g.getShaderInfoLog(s));
+      g.attachShader(p, s);
+    }
+    attrs.forEach((a, i) => g.bindAttribLocation(p, i, a));
+    g.linkProgram(p);
+    if (!g.getProgramParameter(p, g.LINK_STATUS)) return null;
+    const u = {};
+    for (let i = 0, n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i < n; i++) {
+      const b = g.getActiveUniform(p, i); u[b.name] = [g.getUniformLocation(p, b.name), b.type];
+    }
+    return { p, u };
+  }
+  function ver(pr, d) {
+    for (const k in pr.u) {
+      const [l, tip] = pr.u[k], v = d[k];
+      if (tip === g.FLOAT) g.uniform1f(l, v);
+      else if (tip === g.FLOAT_VEC2) g.uniform2f(l, v[0], v[1]);
+      else if (tip === g.FLOAT_VEC3) g.uniform3f(l, v[0], v[1], v[2]);
+      else g.uniform1i(l, v);
+    }
+  }
+  function doku(birim, kaynak, tekrar) {
+    const tx = g.createTexture(); g.activeTexture(g.TEXTURE0 + birim); g.bindTexture(g.TEXTURE_2D, tx);
+    const w = tekrar ? g.REPEAT : g.CLAMP_TO_EDGE;
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, w); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, w);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, tekrar ? g.LINEAR_MIPMAP_LINEAR : g.LINEAR);
+    return () => {
+      g.activeTexture(g.TEXTURE0 + birim); g.bindTexture(g.TEXTURE_2D, tx);
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, kaynak);
+      if (tekrar) g.generateMipmap(g.TEXTURE_2D);
+    };
+  }
+
+  const kure = program(TAM, KURE, ["q"]), toz = program(TOZ_V, TOZ_F, ["s", "y", "p1", "p2", "p3", "p4"]);
+  if (!kure || !toz) return null;
+
+  const vKure = g.createVertexArray(); g.bindVertexArray(vKure);
+  g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
+  g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
+  g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+
+  const N = az ? 26000 : 60000, veri = new Float32Array(N * 7);
+  for (let i = 0; i < N; i++) {
+    const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.399963;
+    veri.set([Math.random(), Math.random(), Math.random(), Math.random(), r * Math.cos(a), y, r * Math.sin(a)], i * 7);
+  }
+  const vToz = g.createVertexArray(); g.bindVertexArray(vToz);
+  g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, veri, g.STATIC_DRAW);
+  g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 4, g.FLOAT, false, 28, 0);
+  g.enableVertexAttribArray(1); g.vertexAttribPointer(1, 3, g.FLOAT, false, 28, 16);
+
+  const cek = [0, 1, 2, 3].map(() => g.createBuffer());
+  function sekilYukle() {
+    g.bindVertexArray(vToz);
+    window.sekillerKur(N).forEach((d, i) => {
+      g.bindBuffer(g.ARRAY_BUFFER, cek[i]); g.bufferData(g.ARRAY_BUFFER, d, g.STATIC_DRAW);
+      g.enableVertexAttribArray(i + 2); g.vertexAttribPointer(i + 2, 4, g.FLOAT, false, 0, 0);
+    });
+  }
+
+  const kc = document.createElement("canvas"); kc.width = kc.height = 1024;
+  const kx = kc.getContext("2d"); kx.fillRect(0, 0, 1024, 1024);
+  kx.fillStyle = "#fff"; kx.font = "600 21px Consolas, Menlo, monospace";
+  const metin = KURE.slice(KURE.indexOf("float map")).replace(/\/\/.*/g, "").replace(/\s+/g, " ").replace(/[^\x20-\x7e]/g, "");
+  for (let i = 0; i < 36; i++) { const b = i * 87 % (metin.length - 87); kx.fillText(metin.slice(b, b + 87), 6, 22 + i * 28.44); }
+  doku(1, kc, true)();
+
+  const ic = document.createElement("canvas"), ix = ic.getContext("2d"), isimYukle = doku(0, ic, false);
+
+  let kalite = Math.min(devicePixelRatio || 1, 1.5);
+  function isimCiz() {
+    const w = ic.width = cv.width, h = ic.height = cv.height, dik = h > w * 1.25;   // site.js: iki
+    ix.fillStyle = "#000"; ix.fillRect(0, 0, w, h);
+    ix.fillStyle = "#fff"; ix.textAlign = "center"; ix.textBaseline = "alphabetic";
+    const sat = dik ? ["EK", "REM"] : ["EKREM"];
+    const boylar = sat.map(s => { ix.font = "900 100px Unbounded, 'Arial Black'"; ix.letterSpacing = "-2px"; const m = ix.measureText(s); return Math.min(100 * w * .93 / m.width, h * .8); });
+    const yuk = boylar.map((b, i) => { ix.font = `900 ${b}px Unbounded, 'Arial Black'`; ix.letterSpacing = b * -.02 + "px"; return ix.measureText(sat[i]).actualBoundingBoxAscent; });
+    const ara = w * .04, tum = yuk.reduce((a, b) => a + b, 0) + ara * (sat.length - 1);
+    let y = (h - tum) / 2 - (dik ? h * .025 : 0);
+    sat.forEach((s, i) => { ix.font = `900 ${boylar[i]}px Unbounded, 'Arial Black'`; ix.letterSpacing = boylar[i] * -.02 + "px"; y += yuk[i]; ix.fillText(s, w / 2, y); y += ara; });
+    isimYukle();
+  }
+  function boyut() {
+    const w = Math.round(cv.clientWidth * kalite), h = Math.round(cv.clientHeight * kalite);
+    if (w && h) { cv.width = w; cv.height = h; isimCiz(); }
+  }
+  // Çözünürlüğü yalnızca gerçekten hız kazandırıyorsa düşürür (30 kareye kilitli ekranlarda dokunmaz).
+  let top = 0, say = 0, onceki = 0, kilit = false;
+  function olc(dt) {
+    if (kilit || dt > .2) return;
+    top += dt; if (++say < 45) return;
+    const ort = top / say; top = say = 0;
+    if (onceki && ort > onceki * .88) { kalite /= .75; kilit = true; boyut(); return; }
+    if (ort > .024 && kalite > .55) { onceki = ort; kalite *= .75; boyut(); } else onceki = 0;
+  }
+
+  // d: css piksel cinsinden ctr/R ve sahne değerleri
+  function ciz(d) {
+    const k = cv.width / cv.clientWidth;
+    const v = { ...d, res: [cv.width, cv.height], ctr: [d.ctr[0] * k, cv.height - d.ctr[1] * k], R: d.R * k, S: d.S * k, mrk: [d.mrk[0] * k, cv.height - d.mrk[1] * k], imlec: [d.imlec[0] * k, cv.height - d.imlec[1] * k], az: az ? 1.15 : 1, oran: k, isim: 0, kod: 1 };
+    g.viewport(0, 0, cv.width, cv.height);
+    g.disable(g.BLEND); g.useProgram(kure.p); ver(kure, v); g.bindVertexArray(vKure); g.drawArrays(g.TRIANGLES, 0, 3);
+    if (d.gor > .003) {
+      g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE);
+      g.useProgram(toz.p); g.bindVertexArray(vToz);
+      // önce yalnız derinlik: öndeki yüzey arkadakini kapatsın
+      g.enable(g.DEPTH_TEST); g.depthFunc(g.LEQUAL); g.depthMask(true); g.clear(g.DEPTH_BUFFER_BIT);
+      g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); ver(toz, { ...v, derin: 1 }); g.drawArrays(g.POINTS, 0, N);
+      g.blendFunc(g.ONE, g.ONE); g.depthMask(false); ver(toz, { ...v, derin: 0 }); g.drawArrays(g.POINTS, 0, N);
+      g.disable(g.DEPTH_TEST);
+    }
+  }
+  return { ciz, boyut, olc, sekilYukle, get kalite() { return kalite; } };
+};

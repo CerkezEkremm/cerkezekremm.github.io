@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ekrem Arıkan, yazılım geliştirici</title>
+<meta name="description" content="Çerkez Ekrem Arıkan: masaüstü programları, Türkçe sesli yapay zekâ ve oyunlar.">
+<meta name="theme-color" content="#06031a">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://cerkezekremm.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:url" content="https://cerkezekremm.github.io/">
+<meta property="og:title" content="Ekrem Arıkan, yazılım geliştirici">
+<meta property="og:description" content="Masaüstü programları, Türkçe konuşan yapay zekâ ve oyunlar.">
+<meta property="og:image" content="https://cerkezekremm.github.io/onizleme.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500&family=Unbounded:wght@500;900&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#hakkimda">İçeriğe geç</a>
+<canvas id="sahne" aria-hidden="true"></canvas>
+
+<header class="bar">
+  <a class="mark" href="#acilis">EKRCTL LABS</a>
+  <nav aria-label="Bölümler">
+    <a href="#hakkimda">Hakkımda</a>
+    <a href="#mira">M.I.R.A.</a>
+  </nav>
+</header>
+
+<main>
+  <section id="acilis">
+    <div class="pin">
+      <h1><span class="big">EKREM</span></h1>
+      <p class="who">Çerkez Ekrem Arıkan. Masaüstü programları, Türkçe konuşan yapay zekâ ve oyunlar geliştiriyorum.</p>
+      <button class="hint" id="renk" type="button">Küreye dokun, rengi değişsin</button>
+    </div>
+  </section>
+
+  <section id="hakkimda" aria-label="Hakkımda">
+    <div class="pin">
+      <article class="bolum">
+        <h2>Merhaba, ben Ekrem.</h2>
+        <p class="soz">Bir sorunu hem kullanıcının masasında hem de kodun içinde çözmeyi seviyorum.</p>
+        <p>Bilgi teknolojileri ve yazılımla uğraşıyorum. Şu sıralar kendi sesli asistanımı geliştiriyorum.</p>
+      </article>
+      <article class="bolum">
+        <h2>Temeli Isparta’da attım.</h2>
+        <p class="soz">2023 – 2026</p>
+        <p>Isparta Uygulamalı Bilimler Üniversitesi, Bilgisayar Programcılığı. C#, Java ve SQL ile masaüstü programları ve veritabanı projeleri yaptım.</p>
+      </article>
+      <article class="bolum">
+        <h2>İzmir’de sahaya indim.</h2>
+        <p class="soz">Şubat – Mayıs 2026</p>
+        <p>ANDRITZ Hydro’da BT stajı. Bilgisayar kurdum, donanım yükselttim, ağ ve yazıcı sorunlarını çözdüm, kullanıcılara destek verdim.</p>
+      </article>
+      <article class="bolum">
+        <h2>Bunlarla üretiyorum.</h2>
+        <p class="soz">Masaüstünden oyuna</p>
+        <p>Programlar için C#, .NET ve SQL Server. Yapay zekâ için Python. Oyun için Unity. Ağ temelleri ve siber güvenliğe giriş için Cisco sertifikalarım var.</p>
+      </article>
+      <ol class="yol">
+        <li><button type="button">Ben</button></li>
+        <li><button type="button">Isparta</button></li>
+        <li><button type="button">İzmir</button></li>
+        <li><button type="button">Araçlarım</button></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="mira">
+    <div class="pin">
+      <div class="demo">
+        <h2>M.I.R.A.</h2>
+        <p>Windows için Türkçe sesli asistan. “Hey Mira” ya da çift alkışla uyanır, işi yapar, sesli cevap verir. Sesin bilgisayarından çıkmaz.</p>
+        <div class="talk" aria-live="polite">
+          <p id="soru"></p>
+          <p id="cevap">Buyur patron, dinliyorum.</p>
+        </div>
+        <div class="asks">
+          <button type="button" data-ask="saat">Saat kaç?</button>
+          <button type="button" data-ask="gun">Bugün günlerden ne?</button>
+          <button type="button" data-ask="sure">10 saniyelik zamanlayıcı kur</button>
+          <button type="button" data-ask="renk">Rengini değiştir</button>
+        </div>
+        <p class="note">Bu, tarayıcıda çalışan küçük bir örnek. Gerçek M.I.R.A. Windows’ta çalışıyor.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <a href="https://www.linkedin.com/in/cerkez-ekrem-arikan" rel="noopener">LinkedIn’den bana yaz</a>
+</footer>
+<script src="portre.js"></script>
+<script src="sekiller.js"></script>
+<script src="sahne.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

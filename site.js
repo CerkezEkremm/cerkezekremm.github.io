@@ -1,0 +1,162 @@
+"use strict";
+(() => {
+  const $ = s => document.querySelector(s), kok = document.documentElement;
+  const sakin = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const cv = $("#sahne"), sahne = window.sahneKur(cv, innerWidth < 760);
+  kok.classList.add("js");
+  if (sahne) kok.classList.add("gl"); else cv.remove();
+
+  const RENK = [
+    [[.32, .20, 1], [.95, .28, .78], [.55, .75, 1]],
+    [[.05, .35, .95], [.10, .85, .80], [.75, .95, 1]],
+    [[.75, .10, .35], [1, .52, .18], [1, .85, .60]],
+    [[.10, .42, .38], [.62, .90, .30], [.85, 1, .75]],
+  ];
+  const SAHNE_RENK = {
+    2: [[.02, .30, .14], [1, .12, .34], [.35, 1, .55]],
+    3: [[.03, .22, .85], [.15, .90, 1], [.75, .92, 1]],
+  };
+  const VURGU = { 2: "#ff86a5", 3: "#7fe3ff" }, RENK_VURGU = ["#f27ad9", "#6fe6dc", "#ffb066", "#b6ee72"];
+  let secili = 0; const renk = RENK[0].map(c => [...c]);
+  const renkDegis = () => { secili = (secili + 1) % RENK.length; };
+
+  const kis = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const gec = (a, b, x) => { x = kis((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+  const kar = (a, b, x) => a + (b - a) * x;
+
+  const bol = { acilis: $("#acilis"), is: $("#hakkimda"), mira: $("#mira") };
+  const adim = [...document.querySelectorAll(".bolum")], yol = $(".yol"), dugme = [...document.querySelectorAll(".yol button")], who = $(".who"), hint = $("#renk"), demo = $(".demo");
+  const ilerle = e => { const r = e.getBoundingClientRect(); return kis(-r.top / (r.height - innerHeight)); };
+  const goster = (e, a) => { e.style.opacity = a; e.style.visibility = a < .01 ? "hidden" : "visible"; };
+
+  const f = { x: innerWidth / 2, y: innerHeight / 2, ust: 0, var: false };
+  addEventListener("pointermove", e => { f.x = e.clientX; f.y = e.clientY; f.var = true; });
+  document.addEventListener("pointerleave", () => { f.var = false; });
+  addEventListener("pointerup", e => { if (e.pointerType !== "mouse") f.var = false; });
+
+  // Dikey düzende şekil, menü ile en uzun yazının arasına sığar.
+  const DIK = matchMedia("(max-width: 760px), (max-aspect-ratio: 11/10)");
+  let yaziUst = innerHeight * .55;
+  const yaziOlc = () => { yaziUst = Math.min(...adim.map(e => e.offsetTop)); };
+  addEventListener("resize", yaziOlc); document.fonts.ready.then(yaziOlc); yaziOlc();
+
+  let son = 0, t = 3, rot = 0, bas = 0, ses = 0, sesHedef = 0;
+  const bak = [0, 0];
+  const yer = { x: 0, y: 0, R: 1, ux: 0, uy: 0 };
+  let sahnede = { x: 0, y: 0, R: 1, acik: false };
+  const icinde = e => sahnede.acik && Math.hypot(e.clientX - sahnede.x, e.clientY - sahnede.y) < sahnede.R * 1.05;
+
+  addEventListener("click", e => { if (!e.target.closest("a,button") && icinde(e)) renkDegis(); });
+  hint.addEventListener("click", renkDegis);
+
+  // Menü, bölümün boş başlangıcına değil içeriğin göründüğü ana götürür.
+  const durak = { hakkimda: .11, mira: .62 };
+  const git = (b, o) => scrollTo({ top: b.offsetTop + (b.offsetHeight - innerHeight) * o });
+  dugme.forEach((d, i) => d.addEventListener("click", () => git(bol.is, (i + .48) / 4.2)));
+  document.querySelectorAll('a[href="#hakkimda"],a[href="#mira"]').forEach(l => l.addEventListener("click", e => {
+    e.preventDefault(); const id = l.hash.slice(1), b = document.getElementById(id);
+    b.tabIndex = -1; b.focus({ preventScroll: true });
+    git(b, durak[id]);
+  }));
+
+  function kare(ms) {
+    requestAnimationFrame(kare);
+    const ham = (ms - son) / 1000, dt = Math.min(.05, ham); son = ms;
+    if (!bas) bas = ms;
+    const W = innerWidth, H = innerHeight, dik = DIK.matches, iki = H > W * 1.25;
+    const a = ilerle(bol.acilis), b = ilerle(bol.is), c = ilerle(bol.mira);
+    const mTop = bol.mira.getBoundingClientRect(), girdi = kis(1 - mTop.top / H);
+
+    const s = sakin ? 9 : (ms - bas) / 1000;
+    goster(who, gec(1.9, 2.6, s) * (1 - gec(.05, .25, a)));
+    goster(hint, gec(2.3, 3, s) * (1 - gec(.05, .25, a)));
+    const n = adim.length;
+    const q = b * (n + .2), hGir = kis(1 - bol.is.getBoundingClientRect().top / H);
+    adim.forEach((e, i) => {
+      const o = gec(i ? i + .1 : 0, i + .28, q) * (1 - (i < n - 1 ? gec(i + .74, i + .9, q) : 0));
+      goster(e, o); e.style.transform = sakin ? "" : `translateY(${kar(26, -26, kis(q - i))}px)`;
+      dugme[i].style.setProperty("--d", kis(q - i)); dugme[i].classList.toggle("su", q >= i && q < i + 1);
+    });
+    goster(yol, gec(0, .15, q));
+    let sekil = gec(.3, 1, hGir);
+    for (let i = 1; i < n; i++) sekil += kis((q - i + .22) / .44);
+    const evre = c > 0 ? 0 : Math.round(kis(sekil, 0, 4)), rk = SAHNE_RENK[evre] || RENK[secili];
+    kok.style.setProperty("--vurgu", VURGU[evre] || RENK_VURGU[secili]);
+    goster(demo, gec(.3, .5, c));
+    if (!sahne) return;
+    sahne.olc(ham);
+
+    const hiz = sakin ? .12 : 1;
+    t += dt * (.5 + ses * .5) * hiz; rot += dt * .25 * hiz;
+    ses += (sesHedef - ses) * Math.min(1, dt * 7);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) renk[i][j] += (rk[i][j] - renk[i][j]) * Math.min(1, dt * 3);
+
+    const mirada = c > 0 || girdi > .4;
+    const kucuk = Math.min(H * .27, W * (dik ? .25 : .2));
+    const giris = gec(.12, 1, a);
+    let hx, hy, hR;
+    if (!mirada) { hx = W / 2; hy = H * (iki ? .27 : .5); hR = kucuk * Math.pow(Math.hypot(W, H) * 1.5 / kucuk, giris); }
+    else { hx = W * (dik ? .5 : .73); hy = H * (dik ? .24 : .47); hR = Math.min(H * (dik ? .13 : .25), W * .19); }
+    const alt = Math.max(0, H - mTop.bottom);
+    const cek = mirada ? .05 : .1 * (1 - giris);
+    yer.ux += (((f.var ? f.x - hx : 0) * cek) - yer.ux) * Math.min(1, dt * 4);
+    yer.uy += (((f.var ? f.y - hy : 0) * cek) - yer.uy) * Math.min(1, dt * 4);
+    if (sakin) yer.ux = yer.uy = 0;
+    const cx = hx + yer.ux, cy = hy + yer.uy - alt;
+
+    const topla = gec(0, .45, c), dolu = mirada ? gec(.36, .6, c) : 1 - gec(.45, .8, a);
+    sahnede = { x: cx, y: cy, R: hR, acik: dolu > .9 };
+    const ustunde = f.var && dolu > .9 && Math.hypot(f.x - cx, f.y - cy) < hR * 1.1;
+    f.ust += ((ustunde ? 1 : 0) - f.ust) * Math.min(1, dt * 6);
+
+    const mx = W * (dik ? .5 : .74), bos = Math.max(120, yaziUst - 70), my = dik ? 70 + bos * .48 : H * .47, S = dik ? Math.min(W * .4, bos * .41) : Math.min(H * .37, W * .22);
+    const bx = f.var && !sakin ? (f.x / W - .5) * 2 : 0, by = f.var && !sakin ? (f.y / H - .5) * 2 : 0;
+    bak[0] += (bx - bak[0]) * Math.min(1, dt * 4); bak[1] += (by - bak[1]) * Math.min(1, dt * 4);
+    const ic = gec(.5, .92, a) * (1 - gec(0, .3, c));
+    sahne.ciz({
+      ctr: [cx, cy], R: hR, t, rot, amp: .07 + .06 * ses, ses,
+      fare: [(f.x - cx) / hR, -(f.y - cy) / hR], ust: f.ust,
+      yan: mirada ? gec(.1, .5, c) : gec(.2, 1.3, s), kati: dolu, ic,
+      yazi: mirada ? 0 : 1 - gec(.35, .75, a), buyut: 1 + giris * 1.6, ac: gec(.9, 2.6, s),
+      kaide: gec(.4, .65, c), kay: a * .35 + b * 1.5 + c * .3,
+      top: topla, gor: Math.max(ic, mirada ? kar(1, dik ? .3 : .45, gec(.45, .7, c)) : 0), sakin: sakin ? 1 : 0,
+      sekil: Math.min(sekil, 3.9999), S, mrk: [mx, my], bak, imlec: f.var ? [f.x, f.y] : [-9999, -9999], tunel: kar(1, .16, kis(sekil)),
+      c1: renk[0], c2: renk[1], c3: renk[2],
+    });
+  }
+
+  // M.I.R.A. örneği
+  const soru = $("#soru"), cevap = $("#cevap");
+  let yaz = 0, sayac = 0;
+  function soyle(m) {
+    clearInterval(yaz); const k = m.split(" "); let i = 0; sesHedef = 1; cevap.textContent = "";
+    if (sakin) { cevap.textContent = m; sesHedef = 0; return; }
+    yaz = setInterval(() => {
+      cevap.textContent = k.slice(0, ++i).join(" ");
+      if (i >= k.length) { clearInterval(yaz); setTimeout(() => { sesHedef = 0; }, 350); }
+    }, 110);
+  }
+  const isler = {
+    saat: () => `Saat ${new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })} patron.`,
+    gun: () => `Bugün ${new Date().toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" })}.`,
+    sure: () => { clearTimeout(sayac); sayac = setTimeout(() => soyle("Süre doldu patron."), 10000); return "Kurdum, 10 saniye sonra haber veririm."; },
+    renk: () => { renkDegis(); return "Tamamdır, yeni rengim bu."; },
+  };
+  document.querySelectorAll("[data-ask]").forEach(d => d.addEventListener("click", () => {
+    soru.textContent = d.textContent; soyle(isler[d.dataset.ask]());
+  }));
+
+  if (sahne) {
+    sahne.boyut();
+    // Telefonda adres çubuğu gizlenince yeniden çizme.
+    let eskiW = innerWidth, eskiH = innerHeight;
+    addEventListener("resize", () => {
+      if (innerWidth === eskiW && Math.abs(innerHeight - eskiH) < 130) return;
+      eskiW = innerWidth; eskiH = innerHeight; sahne.boyut();
+    });
+    cv.addEventListener("webglcontextlost", () => location.reload());
+    Promise.race([document.fonts.load("900 100px Unbounded", "EKREM"), new Promise(r => setTimeout(r, 2500))])
+      .finally(() => { sahne.sekilYukle(); sahne.boyut(); requestAnimationFrame(kare); });
+    document.fonts.load("900 100px Unbounded", "EKREM").then(sahne.boyut, () => {});
+  } else requestAnimationFrame(kare);
+})();
