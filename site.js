@@ -153,8 +153,10 @@
     const ham = (ms - son) / 1000, dt = Math.min(.05, ham); son = ms;
     if (!bas) bas = ms;
     const W = innerWidth, H = innerHeight, dik = DIK.matches, iki = H > W * 1.25;
-    const a = ilerle(bol.acilis), b = ilerle(bol.is), c = ilerle(bol.mira);
-    const mTop = bol.mira.getBoundingClientRect(), girdi = kis(1 - mTop.top / H);
+    const a = ilerle(bol.acilis), b = ilerle(bol.is);
+    // M.I.R.A.'ya dönüşüm son sahnenin yazısı silinirken başlar, arada duraklama kalmaz.
+    const c0 = yeri(bol.is, 3.55 / 4.2), c = kis((scrollY - c0) / (yeri(bol.mira, 1) - c0));
+    const mTop = bol.mira.getBoundingClientRect();
 
     const s = sakin ? 9 : (ms - bas) / 1000;
     goster(who, gec(1.9, 2.6, s) * (1 - gec(.05, .25, a)));
@@ -162,16 +164,16 @@
     const n = adim.length;
     const q = b * (n + .2), hGir = kis(1 - bol.is.getBoundingClientRect().top / H);
     adim.forEach((e, i) => {
-      const o = gec(i ? i + .1 : 0, i + .28, q) * (1 - (i < n - 1 ? gec(i + .74, i + .9, q) : 0));
+      const o = gec(i ? i + .1 : 0, i + .28, q) * (1 - gec(i + .74, i + .9, q));
       goster(e, o); e.style.transform = sakin ? "" : `translateY(${kar(26, -26, kis(q - i))}px)`;
       dugme[i].style.setProperty("--d", kis(q - i)); dugme[i].classList.toggle("su", q >= i && q < i + 1);
     });
-    goster(yol, gec(0, .15, q));
+    goster(yol, gec(0, .15, q) * (1 - gec(n - .26, n - .1, q)));
     let sekil = gec(.3, 1, hGir);
     for (let i = 1; i < n; i++) sekil += kis((q - i + .22) / .44);
     const evre = c > 0 ? 0 : Math.round(kis(sekil, 0, 4)), rk = SAHNE_RENK[evre] || RENK[secili];
     kok.style.setProperty("--vurgu", VURGU[evre] || RENK_VURGU[secili]);
-    goster(demo, gec(.3, .5, c));
+    goster(demo, gec(.35, .65, c));
     if (!sahne) return;
     sahne.olc(ham, a > .9 && c < .3);
 
@@ -180,7 +182,7 @@
     ses += (sesHedef - ses) * Math.min(1, dt * 7);
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) renk[i][j] += (rk[i][j] - renk[i][j]) * Math.min(1, dt * 3);
 
-    const mirada = c > 0 || girdi > .4;
+    const mirada = c > 0;
     const kucuk = Math.min(H * .27, W * (dik ? .25 : .2));
     const giris = gec(.12, 1, a);
     let hx, hy, hR;
